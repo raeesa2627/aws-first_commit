@@ -63,12 +63,7 @@ zero code changes needed.
    tuned to produce a structured, skimmable onboarding guide.
 3. `cli.py` / `app.py` — thin interfaces on top (terminal or browser).
 
-## What's next (if we had more than 5 hours)
 
-- Cache repo fetches so re-running on the same repo is instant
-- Rank issues by actual difficulty using issue comment sentiment/length
-- One-click "create a fork + open a draft PR" via the GitHub API
-- Support GitLab / non-GitHub repos
 
 ## License
 
