@@ -1,0 +1,5 @@
+strands-agents>=1.56.0
+strands-agents-tools>=0.8.9
+requests>=2.31.0
+python-dotenv>=1.0.1
+streamlit>=1.38.0
