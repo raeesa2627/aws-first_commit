@@ -135,14 +135,65 @@ def get_open_issues(owner: str, repo: str, limit: int = 25) -> list:
 
 
 def _slim_issue(issue: dict) -> dict:
+    body = issue.get("body") or ""
     return {
         "number": issue.get("number"),
         "title": issue.get("title"),
         "labels": [l["name"] for l in issue.get("labels", [])],
         "comments": issue.get("comments", 0),
         "url": issue.get("html_url"),
-        "body_snippet": (issue.get("body") or "")[:400],
+        "body_snippet": body[:400],
+        "body_length": len(body),
+        "difficulty_score": _score_difficulty(issue, body),
     }
+
+
+def _score_difficulty(issue: dict, body: str) -> float:
+    """Heuristic 'good first issue' score — higher is easier/better for a first-time contributor."""
+    score = 50.0
+
+    label_names = [l.get("name", "").lower() for l in issue.get("labels", [])]
+    if any("good first issue" in l or "good-first-issue" in l for l in label_names):
+        score += 30
+    if any("help wanted" in l or "help-wanted" in l for l in label_names):
+        score += 15
+    if any(bad in l for l in label_names for bad in ["breaking", "rfc", "discussion", "design", "epic"]):
+        score -= 25
+
+    comments = issue.get("comments", 0)
+    if comments == 0:
+        score += 5
+    elif comments <= 3:
+        score += 10
+    elif comments <= 8:
+        score += 0
+    else:
+        score -= 15
+
+    body_len = len(body)
+    if body_len == 0:
+        score -= 10
+    elif body_len < 100:
+        score -= 5
+    elif body_len <= 800:
+        score += 10
+    else:
+        score -= 5
+
+    return round(score, 1)
+
+
+def gather_repo_context(owner: str, repo: str) -> dict:
+    """One call to pull everything the agent needs."""
+    context = {
+        "info": get_repo_info(owner, repo),
+        "languages": get_languages(owner, repo),
+        "readme": get_readme(owner, repo),
+        "contributing": get_contributing_guide(owner, repo),
+        "issues": get_open_issues(owner, repo),
+    }
+    context["issues"].sort(key=lambda i: i["difficulty_score"], reverse=True)
+    return context
 
 
 def gather_repo_context(owner: str, repo: str) -> dict:

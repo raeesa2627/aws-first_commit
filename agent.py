@@ -12,6 +12,8 @@ in the environment:
 """
 
 import os
+import sys
+import time
 from strands import Agent
 
 SYSTEM_PROMPT = """You are Contributor Compass, an assistant that helps brand-new
@@ -35,10 +37,13 @@ inferred from the README. If the README doesn't say, note reasonable
 defaults for the detected language/stack and flag them as assumptions.
 
 ## Suggested First Issues
-Pick the 3-5 BEST issues for a first-time contributor from the list provided
-(prefer ones labeled good-first-issue/help-wanted, otherwise pick issues that
-sound scoped and low-risk). For each: issue number, title, one-sentence why
-it's a good starting point, and the URL.
+Pick the 3-5 BEST issues for a first-time contributor from the list provided.
+Each issue includes a pre-computed difficulty_score (0-100, higher = easier
+for a beginner) based on labels, discussion volume, and description length —
+use it as your primary signal, but use your judgment too: a high score with
+a nonsense title is still a bad pick, and you can override the score if the
+issue content clearly warrants it. For each pick: issue number, title,
+one-sentence why it's a good starting point, and the URL.
 
 ## Your First PR Checklist
 A short numbered checklist (fork, branch, commit style, tests, PR description,
@@ -82,12 +87,11 @@ def build_agent() -> Agent:
 
 def generate_onboarding_guide(repo_context: dict) -> str:
     """repo_context comes from github_utils.gather_repo_context()."""
-    agent = build_agent()
-
     info = repo_context["info"]
     issues_formatted = "\n".join(
         f"- #{i['number']} \"{i['title']}\" [labels: {', '.join(i['labels']) or 'none'}] "
-        f"(comments: {i['comments']}) {i['url']}\n  snippet: {i['body_snippet']}"
+        f"(comments: {i['comments']}, difficulty_score: {i['difficulty_score']}/100 -- higher is easier) "
+        f"{i['url']}\n  snippet: {i['body_snippet']}"
         for i in repo_context["issues"]
     ) or "(No open issues found.)"
 
@@ -110,5 +114,23 @@ Topics: {', '.join(info.get('topics') or [])}
 
 Generate the onboarding guide now.
 """
-    result = agent(user_prompt)
-    return str(result)
+
+    last_error = None
+    max_attempts = 5
+    for attempt in range(max_attempts):
+        try:
+            agent = build_agent()
+            result = agent(user_prompt)
+            return str(result)
+        except Exception as e:
+            last_error = e
+            error_str = str(e)
+            if "RESOURCE_EXHAUSTED" in error_str or "429" in error_str:
+                print("  (quota exhausted — retrying won't help, stopping)", file=sys.stderr)
+                break
+            if attempt < max_attempts - 1:
+                wait = 2 ** attempt
+                print(f"  (attempt {attempt + 1} failed, retrying in {wait}s...)", file=sys.stderr)
+                time.sleep(wait)
+
+    raise last_error
