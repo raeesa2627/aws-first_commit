@@ -45,15 +45,6 @@ Then edit `.env` and add **one** of:
 
 The agent auto-detects whichever key you've set.
 
-### ⚠️ About GitHub's rate limit
-
-Unauthenticated requests to the GitHub API are capped at **60/hour per IP**.
-On shared hackathon wifi, that limit can already be gone before you even
-start. Strongly recommended: generate a free token at
-https://github.com/settings/tokens (no scopes needed, just a basic token)
-and add it as `GITHUB_TOKEN` in `.env`. The code picks it up automatically —
-zero code changes needed.
-
 ## How it works
 
 1. `github_utils.py` — pulls repo metadata, README, CONTRIBUTING.md, and open
